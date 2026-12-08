@@ -1,0 +1,7 @@
+<resources>
+    <color name="launcher_background">#182D23</color>
+    <style name="Theme.CoachLari" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/launcher_background</item>
+        <item name="android:colorAccent">#DDF989</item>
+    </style>
+</resources>
