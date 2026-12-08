@@ -18,7 +18,10 @@ jobs:
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v5
       - name: Install Android SDK
-        run: sdkmanager 'platforms;android-37.2' 'build-tools;36.0.0'
+        uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '17093898'
+          packages: 'platforms;android-37.2 build-tools;36.0.0'
       - name: Test, lint and build
         run: ./gradlew :core:testDebugUnitTest :phone:testDebugUnitTest :core:lintDebug :phone:lintDebug :wear:lintDebug :phone:assembleDebug :wear:assembleDebug :phone:bundleRelease :wear:bundleRelease
       - name: Upload test APKs and unsigned App Bundles
