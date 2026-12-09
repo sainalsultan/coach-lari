@@ -17,6 +17,8 @@ android {
 }
 
 dependencies {
+    api(libs.room.runtime)
+    ksp(libs.room.compiler)
     api(libs.datastore)
     api(libs.lifecycle.viewmodel)
     api(libs.serialization)
@@ -27,4 +29,13 @@ dependencies {
     implementation(libs.coroutines.play)
     ksp(libs.hilt.compiler)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+}
+
+
+tasks.withType<Test>().configureEach {
+    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    providers.environmentVariable("COACH_LARI_ROBOLECTRIC_DIR").orNull?.let {
+        systemProperty("robolectric.dependency.dir", it)
+    }
 }

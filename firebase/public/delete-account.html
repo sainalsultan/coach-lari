@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hapus akun Coach Lari</title>
+  <style>
+    body { background: #f5f6ef; color: #182d23; font: 1rem/1.6 system-ui, sans-serif; margin: 0; }
+    main { max-width: 40rem; margin: 3rem auto; padding: 1.5rem; }
+    button { background: #182d23; color: white; border: 0; border-radius: .6rem; padding: .8rem 1rem; font: inherit; }
+    button:disabled { opacity: .45; }
+    label { display: block; margin: 1rem 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Hapus akun Coach Lari</h1>
+    <p>Penghapusan permanen menghapus akun, riwayat latihan, dan rute yang tersimpan di Firebase. Perangkat akan membersihkan salinan akun setelah menerima status penghapusan.</p>
+    <button id="login" disabled>Masuk dengan Google</button>
+    <p id="status" role="status">Memuat konfigurasi…</p>
+    <label><input id="confirm" type="checkbox" disabled> Saya ingin menghapus akun dan data latihan saya.</label>
+    <button id="delete" disabled>Hapus akun dan data</button>
+    <p><a href="https://github.com/sainalsultan/coach-lari/blob/main/docs/kebijakan-privasi.md">Kebijakan privasi Coach Lari</a></p>
+  </main>
+  <script type="module" src="./delete-account.mjs"></script>
+</body>
+</html>

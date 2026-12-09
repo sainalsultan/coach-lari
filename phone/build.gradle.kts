@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -11,6 +13,15 @@ val releaseStorePassword = providers.environmentVariable("COACH_LARI_STORE_PASSW
 val releaseKeyAlias = providers.environmentVariable("COACH_LARI_KEY_ALIAS")
 val releaseKeyPassword = providers.environmentVariable("COACH_LARI_KEY_PASSWORD")
 
+val local = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.isFile) file.inputStream().use { load(it) }
+}
+fun config(key: String, default: String = ""): String =
+    providers.environmentVariable(key).orNull ?: local.getProperty(key) ?: default
+fun localValue(key: String, default: String = ""): String =
+    "\"" + config(key, default).replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+
 android {
     namespace = "id.coachlari.phone"
     compileSdk = 37
@@ -19,8 +30,32 @@ android {
         applicationId = "id.coachlari.app"
         minSdk = 31
         targetSdk = 36
-        versionCode = 100
-        versionName = "0.1.0"
+        versionCode = 200
+        versionName = "0.2.0"
+    }
+
+    buildFeatures { buildConfig = true }
+    flavorDimensions += "environment"
+    productFlavors {
+        create("demo") {
+            dimension = "environment"
+            applicationIdSuffix = ".demo"
+            buildConfigField("boolean", "DEMO", "true")
+            for (key in listOf("FIREBASE_APP_ID", "FIREBASE_PROJECT_ID", "FIREBASE_API_KEY", "GOOGLE_WEB_CLIENT_ID", "MAPS_API_KEY")) {
+                buildConfigField("String", key, "\"\"")
+            }
+            manifestPlaceholders["coachLariMapsKey"] = ""
+            buildConfigField("String", "EMULATOR_HOST", localValue("COACH_LARI_EMULATOR_HOST", "10.0.2.2"))
+        }
+        create("staging") {
+            dimension = "environment"
+            buildConfigField("boolean", "DEMO", "false")
+            buildConfigField("String", "EMULATOR_HOST", "\"\"")
+            for (key in listOf("FIREBASE_APP_ID", "FIREBASE_PROJECT_ID", "FIREBASE_API_KEY", "GOOGLE_WEB_CLIENT_ID", "MAPS_API_KEY")) {
+                buildConfigField("String", key, localValue("COACH_LARI_$key"))
+            }
+            manifestPlaceholders["coachLariMapsKey"] = config("COACH_LARI_MAPS_API_KEY")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -48,6 +83,18 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.auth)
+    implementation(libs.firebase.firestore)
+    implementation(libs.firebase.functions)
+    implementation(libs.location)
+    implementation(libs.maps)
+    implementation(libs.credentials)
+    implementation(libs.credentials.play)
+    implementation(libs.googleid)
+    implementation(libs.work)
+    implementation(libs.wearable)
+    implementation(libs.coroutines.play)
     implementation(libs.activity.compose)
     implementation(libs.androidx.core)
     implementation(libs.lifecycle.runtime)

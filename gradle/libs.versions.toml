@@ -15,6 +15,13 @@ work = "2.12.0"
 gms = "20.0.1"
 coroutines = "1.11.0"
 serialization = "1.13.0"
+room = "2.8.5"
+firebase = "35.2.0"
+location = "21.4.0"
+maps = "20.1.0"
+health = "1.1.0"
+credentials = "1.6.0"
+googleid = "1.2.1"
 
 [libraries]
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
@@ -34,7 +41,20 @@ work = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
 wearable = { module = "com.google.android.gms:play-services-wearable", version.ref = "gms" }
 coroutines-play = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 serialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
+room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+firebase-bom = { module = "com.google.firebase:firebase-bom", version.ref = "firebase" }
+firebase-auth = { module = "com.google.firebase:firebase-auth" }
+firebase-firestore = { module = "com.google.firebase:firebase-firestore" }
+firebase-functions = { module = "com.google.firebase:firebase-functions" }
+location = { module = "com.google.android.gms:play-services-location", version.ref = "location" }
+maps = { module = "com.google.android.gms:play-services-maps", version.ref = "maps" }
+health-services = { module = "androidx.health:health-services-client", version.ref = "health" }
+credentials = { module = "androidx.credentials:credentials", version.ref = "credentials" }
+credentials-play = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "credentials" }
+googleid = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleid" }
 junit = "junit:junit:4.13.2"
+robolectric = "org.robolectric:robolectric:4.18.1"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

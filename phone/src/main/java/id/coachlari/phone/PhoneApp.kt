@@ -19,7 +19,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @HiltAndroidApp
-class PhoneApp : Application()
+class PhoneApp : Application() {
+    @Inject lateinit var cloud: PhoneCloud
+
+    override fun onCreate() {
+        super.onCreate()
+        cloud.initialize()
+    }
+}
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -31,9 +38,13 @@ abstract class PhoneModule {
 class PhoneEnvironment @Inject constructor(
     @ApplicationContext private val context: Context,
     private val schedule: Planner,
+    private val cloud: PhoneCloud,
 ) : WorkoutEnvironment {
     override val activity = PhoneActivity::class.java
     override val device = WorkoutDevice.PHONE
+    override fun signedInUid() = cloud.signedInUid()
+    override fun fixes() = phoneLocation(context)
+    override fun resultReady() = cloud.enqueue()
     private var player: MediaPlayer? = null
 
     override suspend fun started(workout: ActiveWorkout) {

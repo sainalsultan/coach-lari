@@ -11,3 +11,11 @@ local.properties
 keystore.properties
 .env
 captures/
+node_modules/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*-debug.log
+firebase-export*/
+google-services.json

@@ -1,4 +1,4 @@
-name: Android
+name: Android dan Firebase
 on:
   push:
   pull_request:
@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 jobs:
-  verify:
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -23,14 +23,47 @@ jobs:
           cmdline-tools-version: '17093898'
           packages: 'platforms;android-37.2 build-tools;36.0.0'
       - name: Test, lint and build
-        run: ./gradlew :core:testDebugUnitTest :phone:testDebugUnitTest :core:lintDebug :phone:lintDebug :wear:lintDebug :phone:assembleDebug :wear:assembleDebug :phone:bundleRelease :wear:bundleRelease
-      - name: Upload test APKs and unsigned App Bundles
+        run: >-
+          ./gradlew :core:testDebugUnitTest :phone:testDemoDebugUnitTest
+          :core:lintDebug :phone:lintDemoDebug :wear:lintDemoDebug
+          :phone:assembleDemoDebug :phone:assembleStagingDebug
+          :wear:assembleDemoDebug :wear:assembleStagingDebug
+      - name: Upload Android test results
         uses: actions/upload-artifact@v6
         with:
-          name: coach-lari-build
+          name: coach-lari-android-tests
           path: |
-            phone/build/outputs/apk/debug/*.apk
-            wear/build/outputs/apk/debug/*.apk
-            phone/build/outputs/bundle/release/*.aab
-            wear/build/outputs/bundle/release/*.aab
+            core/build/test-results/testDebugUnitTest/TEST-*.xml
+            phone/build/test-results/testDemoDebugUnitTest/TEST-*.xml
           if-no-files-found: error
+
+  firebase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            firebase/package-lock.json
+            firebase/functions/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install emulator dependencies
+        run: |
+          npm ci --prefix firebase
+          npm ci --prefix firebase/functions
+      - name: Test Firestore rules and account deletion
+        shell: bash
+        run: npm --prefix firebase test | tee firebase/test-results.log
+      - name: Upload emulator results
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: coach-lari-firebase-tests
+          path: firebase/test-results.log
+          if-no-files-found: ignore

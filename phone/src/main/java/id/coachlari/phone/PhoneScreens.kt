@@ -23,6 +23,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -30,6 +31,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -42,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import id.coachlari.core.Rating
 import id.coachlari.core.WorkoutData
+import id.coachlari.core.WorkoutMode
 import id.coachlari.core.WorkoutResult
 import id.coachlari.core.WorkoutScreenState
 import id.coachlari.core.WorkoutStatus
@@ -111,10 +117,12 @@ fun HomeScreen(
     edit: () -> Unit,
     move: (String) -> Unit,
     privacy: () -> Unit,
+    account: () -> Unit,
     recommendation: (String, Boolean) -> Unit,
 ) = PhonePage {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text("Coach Lari", modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        TextButton(onClick = account) { Text("Akun") }
         TextButton(onClick = privacy) { Text("Privasi") }
     }
     Heading("Ayo lari hari ini", "Latihan interval untuk membangun rutinitas.")
@@ -229,10 +237,21 @@ fun PrepareScreen(
     data: WorkoutData,
     scheduled: LocalDateTime?,
     toggleVoice: () -> Unit,
-    start: () -> Unit,
+    start: (WorkoutMode) -> Unit,
     back: () -> Unit,
 ) = PhonePage {
+    var mode by rememberSaveable { mutableStateOf(WorkoutMode.INDOOR) }
     Heading("Siap mulai?", scheduled?.displayDate(), back)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (option in WorkoutMode.entries) {
+            FilterChip(selected = mode == option, onClick = { mode = option }, label = { Text(option.title) })
+        }
+    }
+    if (mode == WorkoutMode.OUTDOOR) {
+        Text("Lokasi presisi digunakan selama sesi aktif untuk menyimpan lintasan. Timer tetap berjalan jika izin tidak diberikan.",
+            color = GrayGreen)
+        if (BuildConfig.DEMO) Text("Varian demo menggunakan lintasan simulasi.")
+    }
     Panel {
         PanelTitle("${data.selection.template.title} · 20 menit")
         Text("5 menit jalan pemanasan")
@@ -241,7 +260,7 @@ fun PrepareScreen(
     }
     VoiceRow(data.voiceEnabled, toggleVoice)
     Text("Sesuaikan intensitas dengan kenyamanan Anda. Anda bisa menjeda atau mengakhiri sesi kapan saja.", color = GrayGreen)
-    FullButton("Mulai latihan", onClick = start)
+    FullButton("Mulai latihan") { start(mode) }
 }
 
 @Composable
@@ -299,7 +318,9 @@ fun SummaryScreen(result: WorkoutResult, rate: (String, Rating) -> Unit, restart
     Panel {
         PanelTitle("Durasi aktif")
         Text(result.activeMs.clockText(), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold)
-        Text("${result.template.title} · ${result.device.title}")
+        Text("${result.template.title} · ${result.device.title} · ${result.mode.title}")
+        Text(result.routeStatus.title)
+        result.distanceM?.let { Text("Jarak rekaman ${"%.2f".format(Locale.forLanguageTag("id-ID"), it / 1000)} km") }
     }
     if (result.status == WorkoutStatus.INTERRUPTED) {
         Text("Timer terputus. Durasi menampilkan catatan terakhir yang tersimpan.", color = GrayGreen)
@@ -315,49 +336,16 @@ fun SummaryScreen(result: WorkoutResult, rate: (String, Rating) -> Unit, restart
 }
 
 @Composable
-fun HistoryScreen(results: Collection<WorkoutResult>) {
-    val ordered = results.sortedByDescending { it.endedAt }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 22.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Column(Modifier.padding(top = 16.dp)) { Heading("Riwayat latihan", "Sesi dari HP dan jam yang terhubung.") }
-        }
-        if (ordered.isEmpty()) {
-            item {
-                Panel {
-                    PanelTitle("Belum ada sesi")
-                    Text("Riwayat akan muncul setelah latihan pertama Anda.")
-                }
-            }
-        }
-        items(ordered, key = { it.id }) { result ->
-            Panel {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    PanelTitle(result.status.title)
-                    Text(result.activeMs.clockText(), fontWeight = FontWeight.SemiBold)
-                }
-                Text(Instant.ofEpochMilli(result.startedAt).atZone(ZoneId.systemDefault()).toLocalDateTime().displayDate())
-                val rating = result.rating?.takeUnless { it == Rating.SKIPPED }?.title
-                Text(listOfNotNull(result.device.title, result.template.title, rating).joinToString(" · "), color = GrayGreen)
-            }
-        }
-        item { Spacer(Modifier.height(8.dp)) }
-    }
-}
-
-@Composable
 fun PrivacyScreen(back: () -> Unit) = PhonePage {
     val browser = LocalUriHandler.current
     Heading("Privasi", back = back)
     Panel {
         PanelTitle("Data latihan")
-        Text("Jadwal, durasi, status, perangkat, template, dan penilaian disimpan di perangkat Anda. Wear OS Data Layer menyinkronkan hasil latihan dan template melalui koneksi langsung atau relai terenkripsi Google.")
+        Text("Coach Lari menyimpan jadwal dan latihan di perangkat. Jika Anda masuk, ringkasan dan rute sesi akun disinkronkan ke Firebase. Jam menukar profil dan hasil dengan HP yang dihubungkan.")
         HorizontalDivider()
-        Text("Coach Lari tidak menggunakan akun, lokasi, sensor kesehatan, iklan, atau analitik. Pengingat memakai izin notifikasi Android.")
+        Text("Lokasi presisi direkam hanya saat sesi Luar Ruangan aktif. Dalam Ruangan tetap menyediakan timer. Pengingat memakai izin notifikasi Android.")
         HorizontalDivider()
-        Text("Untuk menghapus data lokal, hapus penyimpanan Coach Lari dari setelan aplikasi di HP dan di jam yang digunakan.")
+        Text("Untuk menghapus akun beserta riwayat dan rute, buka Akun lalu pilih Hapus akun dan data. Sesi tamu dapat dihapus melalui setelan penyimpanan perangkat.")
     }
     TextButton(onClick = {
         browser.openUri("https://github.com/sainalsultan/coach-lari/blob/main/docs/kebijakan-privasi.md")

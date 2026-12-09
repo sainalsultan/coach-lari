@@ -1,13 +1,13 @@
 # Kebijakan privasi Coach Lari
 
-Berlaku sejak 8 Desember 2026.
+Coach Lari menyimpan jadwal dan pengaturan di HP. Aplikasi dapat digunakan sebagai tamu. Riwayat tamu tersimpan di perangkat dan terpisah dari riwayat akun.
 
-Coach Lari membantu pengguna menjadwalkan dan menjalankan latihan interval. Aplikasi tidak meminta akun, lokasi, detak jantung, data dari sensor kesehatan, atau kontak. Aplikasi tidak menggunakan iklan, analitik, atau layanan pelaporan crash pihak ketiga.
+Jika Anda masuk dengan Google, Firebase Authentication mengelola identitas akun. Coach Lari menyinkronkan ringkasan latihan dan rute yang tersedia ke Firebase Firestore. Ringkasan mencakup ID sesi, waktu dan zona, durasi, mode, perangkat, status, penilaian yang diberikan, dan jarak bila tersedia. Akses rute dan ringkasan dibatasi ke UID pemilik.
 
-HP menyimpan hari dan waktu latihan, pilihan template, pengaturan suara, dan riwayat sesi. Catatan sesi berisi ID acak, tanggal, waktu, durasi aktif, jenis perangkat, status dan penilaian bila diisi. Jam menyimpan hasilnya serta template terakhir. Jika perangkat dipasangkan, Wear OS Data Layer melalui Google Play services menyampaikan hasil dari jam ke HP dan pilihan template dari HP ke jam. Data Layer dapat menggunakan koneksi langsung atau relai terenkripsi dari Google. Pengelola Coach Lari tidak menerima catatan latihan dan tidak mengoperasikan server akun atau riwayat.
+Lokasi presisi digunakan saat pengguna memulai sesi Luar Ruangan dan pemantauan berhenti saat dijeda atau selesai. Rute hanya tersedia jika izin dan perangkat mendukungnya. Rute disimpan per segmen dan dapat ditampilkan melalui Maps SDK ketika peta dasar tersedia. Pratinjau offline memakai geometri yang tersimpan.
 
-Coach Lari memakai izin notifikasi untuk pengingat dan pemberitahuan latihan yang sedang aktif. Anda dapat mengubah izin ini di setelan perangkat. Android dapat mencerminkan pengingat HP ke jam sesuai pengaturan pengguna.
+Setelah Anda mengonfirmasi koneksi di HP, jam menerima referensi UID dan template melalui Wear OS Data Layer. Hasil dari jam dikirim ke HP. Data Layer dapat memakai koneksi langsung atau relai terenkripsi dari Google. Coach Lari tidak mengirim token login ke jam.
 
-Catatan riwayat tersimpan sampai Anda menghapus penyimpanan aplikasi. Untuk menghapus salinan di kedua perangkat, buka **Setelan → Aplikasi → Coach Lari → Penyimpanan → Hapus data** di HP dan jam, atau copot pemasangan Coach Lari di kedua perangkat. Jadwal, pengaturan, dan riwayat ikut terhapus.
+Anda dapat meminta penghapusan akun dari menu **Akun** atau halaman penghapusan akun yang disediakan di situs rilis. Penghapusan menghapus data latihan, rute, dan akun dari Firebase. UID penanda penghapusan dipertahankan untuk menolak unggahan lama. Salinan akun di perangkat dibersihkan setelah menerima status penghapusan. Untuk menghapus data tamu, hapus penyimpanan aplikasi Coach Lari di perangkat.
 
-Untuk pertanyaan tentang kebijakan privasi, hubungi pengelola Coach Lari melalui [repositori Coach Lari](https://github.com/sainalsultan/coach-lari/issues). Hindari menyertakan riwayat latihan atau informasi pribadi pada laporan publik.
+Untuk pertanyaan, hubungi pengelola melalui repositori Coach Lari. Hindari menyertakan lokasi atau informasi pribadi dalam laporan publik. [Kontak pengelola](https://github.com/sainalsultan/coach-lari/issues)

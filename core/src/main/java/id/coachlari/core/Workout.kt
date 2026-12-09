@@ -1,5 +1,7 @@
 package id.coachlari.core
 
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -59,6 +61,9 @@ data class ActiveWorkout(
     val accumulatedMs: Long = 0,
     val checkpointMs: Long = 0,
     val scheduledId: String? = null,
+    val ownerUid: String? = null,
+    val mode: WorkoutMode = WorkoutMode.INDOOR,
+    val zoneId: String = ZoneId.systemDefault().id,
 ) {
     fun elapsedAt(now: Long): Long =
         (accumulatedMs + (runningSince?.let { (now - it).coerceAtLeast(0) } ?: 0))
@@ -80,12 +85,30 @@ data class WorkoutResult(
     val activeMs: Long,
     val status: WorkoutStatus,
     val rating: Rating? = null,
+    val ownerUid: String? = null,
+    val mode: WorkoutMode = WorkoutMode.INDOOR,
+    val zoneId: String = ZoneId.systemDefault().id,
+    val localDate: String = workoutDate(startedAt, zoneId),
+    val routeStatus: RouteStatus = RouteStatus.NONE,
+    val distanceM: Double? = null,
 ) {
     val revision: Int get() = if (rating == null) 0 else 1
+    val averagePaceMs: Long?
+        get() = distanceM?.takeIf { routeStatus == RouteStatus.COMPLETE && it >= 100 }
+            ?.let { (activeMs * 1000 / it).toLong() }
 }
 
 @Serializable
 data class TemplateSelection(val template: Template = Template.STANDARD, val revision: Long = 0)
+
+fun workoutDate(startedAt: Long, zoneId: String): String =
+    Instant.ofEpochMilli(startedAt).atZone(ZoneId.of(zoneId)).toLocalDate().toString()
+
+@Serializable
+data class OwnerProfile(
+    val selection: TemplateSelection = TemplateSelection(),
+    val dismissed: String? = null,
+)
 
 @Serializable
 data class WorkoutData(
@@ -95,14 +118,35 @@ data class WorkoutData(
     val pendingSummary: String? = null,
     val results: Map<String, WorkoutResult> = emptyMap(),
     val dismissedRecommendation: String? = null,
-    val publishedResults: Map<String, Int> = emptyMap(),
+    val ownerUid: String? = null,
+    val ownerProfiles: Map<String, OwnerProfile> = emptyMap(),
+    val pendingByOwner: Map<String, String> = emptyMap(),
+    val watchLink: WatchLink? = null,
+    val linkRevision: Long = 0,
+    val pairedNodeId: String? = null,
+    val pairedUid: String? = null,
+    val targetsByOwner: Map<String, String> = emptyMap(),
+    val purgeRequests: Set<String> = emptySet(),
 ) {
-    val summary: WorkoutResult? get() = results[pendingSummary]
+    val summary: WorkoutResult? get() = results[pendingId]
+    private val pendingId: String?
+        get() = pendingByOwner[ownerUid.orEmpty()] ?: pendingSummary?.takeIf { ownerUid == null }
+
+    fun forOwner(): WorkoutData {
+        val profile = ownerUid?.let { ownerProfiles[it] ?: OwnerProfile() }
+        return copy(
+            selection = profile?.selection ?: selection,
+            dismissedRecommendation = if (profile == null) dismissedRecommendation else profile.dismissed,
+            active = active?.takeIf { it.ownerUid == ownerUid },
+            pendingSummary = pendingId,
+            results = results.filterValues { it.ownerUid == ownerUid },
+        )
+    }
 
     val recommendation: WorkoutResult?
         get() {
             if (selection.template != Template.STANDARD) return null
-            return results.values.filter { it.rating != null }
+            return results.values.filter { it.rating != null && it.ownerUid == ownerUid }
                 .maxWithOrNull(compareBy(WorkoutResult::endedAt, WorkoutResult::id))
                 ?.takeIf { it.rating == Rating.HARD && it.template == Template.STANDARD &&
                     it.id != dismissedRecommendation }

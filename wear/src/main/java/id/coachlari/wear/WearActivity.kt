@@ -43,6 +43,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import id.coachlari.core.Rating
 import id.coachlari.core.WorkoutStatus
 import id.coachlari.core.WorkoutService
+import id.coachlari.core.WorkoutMode
 import id.coachlari.core.WorkoutViewModel
 import id.coachlari.core.clockText
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -54,13 +55,18 @@ private val WearColors = ColorScheme(primary = Accent, onPrimary = Color(0xFF172
 class WearActivity : ComponentActivity() {
     private val workout: WorkoutViewModel by viewModels()
     private val endRequested = MutableStateFlow(false)
+    private var chosenMode: WorkoutMode? = null
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        workout.start()
+        requestLocationOrStart()
+    }
+    private val location = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        startChosenMode()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleLink(intent)
+        chosenMode = savedInstanceState?.getString("chosenMode")?.let(WorkoutMode::valueOf)
         setContent {
             MaterialTheme(colorScheme = WearColors) {
                 AppScaffold {
@@ -80,7 +86,14 @@ class WearActivity : ComponentActivity() {
         if (intent.getBooleanExtra(WorkoutService.CONFIRM_STOP, false)) endRequested.value = true
     }
 
-    private fun start() {
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("chosenMode", chosenMode?.name)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun start(mode: WorkoutMode) {
+        if (chosenMode != null) return
+        chosenMode = mode
         val preferences = getPreferences(MODE_PRIVATE)
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED &&
             !preferences.getBoolean("notifications_requested", false)
@@ -88,13 +101,26 @@ class WearActivity : ComponentActivity() {
             preferences.edit { putBoolean("notifications_requested", true) }
             permission.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
-            workout.start()
+            requestLocationOrStart()
         }
+    }
+
+    private fun requestLocationOrStart() {
+        val needed = if (BuildConfig.DEMO) listOf(Manifest.permission.ACCESS_FINE_LOCATION)
+            else listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACTIVITY_RECOGNITION)
+        if (chosenMode == WorkoutMode.OUTDOOR && needed.any { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
+            location.launch((needed + Manifest.permission.ACCESS_COARSE_LOCATION).toTypedArray())
+        } else startChosenMode()
+    }
+
+    private fun startChosenMode() {
+        chosenMode?.let { workout.start(mode = it) }
+        chosenMode = null
     }
 }
 
 @Composable
-private fun WearWorkout(workout: WorkoutViewModel, endRequested: MutableStateFlow<Boolean>, start: () -> Unit) {
+private fun WearWorkout(workout: WorkoutViewModel, endRequested: MutableStateFlow<Boolean>, start: (WorkoutMode) -> Unit) {
     val state by workout.state.collectAsStateWithLifecycle()
     val error by workout.error.collectAsStateWithLifecycle()
     val endFromNotification by endRequested.collectAsStateWithLifecycle()
@@ -103,15 +129,17 @@ private fun WearWorkout(workout: WorkoutViewModel, endRequested: MutableStateFlo
     val summary = data?.summary
     var confirm by rememberSaveable(active?.id) { mutableStateOf(false) }
     var privacy by rememberSaveable { mutableStateOf(false) }
+    var outdoor by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(endFromNotification, active?.id) {
         if (endFromNotification && data != null) {
             confirm = active != null
             endRequested.value = false
         }
     }
-    BackHandler(confirm || privacy) {
+    BackHandler(confirm || privacy || outdoor) {
         confirm = false
         privacy = false
+        outdoor = false
     }
 
     when {
@@ -149,6 +177,7 @@ private fun WearWorkout(workout: WorkoutViewModel, endRequested: MutableStateFlo
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     WatchLabel(summary.status.title, prominent = true)
                     WatchLabel("${summary.activeMs.clockText()} aktif")
+                    WatchLabel(summary.routeStatus.title)
                 }
             }
             item { WatchLabel("Bagaimana rasanya?") }
@@ -166,8 +195,14 @@ private fun WearWorkout(workout: WorkoutViewModel, endRequested: MutableStateFlo
         privacy -> WatchPage("privacy") {
             item { WatchLabel("Privasi", prominent = true) }
             item { WatchLabel("Hasil latihan disimpan di jam. Ketika dipasangkan, Coach Lari menyinkronkan hasil dan template ke HP melalui Wear OS Data Layer.") }
-            item { WatchLabel("Coach Lari tidak memakai akun, sensor kesehatan, iklan, atau analitik. Anda dapat menghapus data lewat setelan aplikasi pada jam dan HP.") }
+            item { WatchLabel("Lokasi presisi dipakai saat sesi Luar Ruangan aktif. Hapus akun dan data yang tersinkron melalui HP.") }
             item { WatchButton("Kembali", secondary = true) { privacy = false } }
+        }
+        outdoor -> WatchPage("outdoor") {
+            item { WatchLabel("Luar Ruangan", prominent = true) }
+            item { WatchLabel("Lokasi jam dipakai saat sesi aktif. Tanpa izin lokasi, timer tetap berjalan.") }
+            item { WatchButton("Mulai") { outdoor = false; start(WorkoutMode.OUTDOOR) } }
+            item { WatchButton("Kembali", secondary = true) { outdoor = false } }
         }
         data != null -> WatchPage("home") {
             item {
@@ -176,7 +211,9 @@ private fun WearWorkout(workout: WorkoutViewModel, endRequested: MutableStateFlo
                     WatchLabel("${data.selection.template.title} · 20 menit")
                 }
             }
-            item { WatchButton("Mulai", onClick = start) }
+            item { WatchButton("Dalam Ruangan") { start(WorkoutMode.INDOOR) } }
+            item { WatchButton("Luar Ruangan") { outdoor = true } }
+            item { WatchLabel(if (data.ownerUid == null) "Sesi tamu" else "Akun HP terhubung") }
             item { WatchLabel("1 getaran jalan · 2 joging") }
             item { WatchButton("Privasi", secondary = true) { privacy = true } }
         }

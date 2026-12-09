@@ -2,6 +2,7 @@ package id.coachlari.phone
 
 import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -31,6 +32,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -42,6 +44,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import id.coachlari.core.WorkoutViewModel
+import id.coachlari.core.WorkoutMode
 import id.coachlari.core.WorkoutService
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -65,13 +68,21 @@ private val phoneColors = lightColorScheme(
 internal enum class Page(val title: String) {
     HOME("Beranda"), SCHEDULE("Jadwal"), HISTORY("Riwayat"),
     PREP("Persiapan"), ACTIVE("Latihan"), SUMMARY("Ringkasan"),
-    EDIT("Atur jadwal"), MOVE("Pindah jadwal"), PRIVACY("Privasi"),
+    EDIT("Atur jadwal"), MOVE("Pindah jadwal"), PRIVACY("Privasi"), ACCOUNT("Akun"), DETAIL("Detail sesi"),
 }
 
 @AndroidEntryPoint
 class PhoneActivity : ComponentActivity() {
     private val workout: WorkoutViewModel by viewModels()
     private val planner: PlannerViewModel by viewModels()
+    private val runs: RunScreensViewModel by viewModels()
+    private var pendingLocation = false
+    private var pendingScheduleId: String? = null
+    private val location = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (pendingLocation) workout.start(pendingScheduleId, WorkoutMode.OUTDOOR)
+        pendingLocation = false
+        pendingScheduleId = null
+    }
     private val reminderLink = MutableStateFlow<Pair<String, String>?>(null)
     private val endRequested = MutableStateFlow(false)
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -81,11 +92,31 @@ class PhoneActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingLocation = savedInstanceState?.getBoolean("locationPending") ?: false
+        pendingScheduleId = savedInstanceState?.getString("locationSchedule")
         if (savedInstanceState == null) handleLink(intent)
         setContent {
             MaterialTheme(colorScheme = phoneColors) {
-                PhoneUi(workout, planner, reminderLink, endRequested, ::requestNotifications)
+                PhoneUi(workout, planner, runs, reminderLink, endRequested, ::requestNotifications, ::startWorkout)
             }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean("locationPending", pendingLocation)
+        outState.putString("locationSchedule", pendingScheduleId)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun startWorkout(scheduleId: String?, mode: WorkoutMode) {
+        if (mode == WorkoutMode.OUTDOOR &&
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            if (pendingLocation) return
+            pendingLocation = true
+            pendingScheduleId = scheduleId
+            location.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        } else {
+            workout.start(scheduleId, mode)
         }
     }
 
@@ -127,11 +158,14 @@ class PhoneActivity : ComponentActivity() {
 private fun PhoneUi(
     workout: WorkoutViewModel,
     planner: PlannerViewModel,
+    runs: RunScreensViewModel,
     reminderLink: MutableStateFlow<Pair<String, String>?>,
     endRequested: MutableStateFlow<Boolean>,
     requestNotifications: () -> Unit,
+    startWorkout: (String?, WorkoutMode) -> Unit,
 ) {
     val workoutState by workout.state.collectAsStateWithLifecycle()
+    val identity by runs.identity.collectAsStateWithLifecycle()
     val scheduleState by planner.state.collectAsStateWithLifecycle()
     val notifications by planner.notificationsEnabled.collectAsStateWithLifecycle()
     val link by reminderLink.collectAsStateWithLifecycle()
@@ -141,8 +175,16 @@ private fun PhoneUi(
 
     var page by rememberSaveable { mutableStateOf(Page.HOME) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmStop by rememberSaveable { mutableStateOf(false) }
-    val state = workoutState
+    val state = workoutState?.let { snapshot ->
+        val data = snapshot.data
+        if (data.ownerUid == identity?.uid) snapshot else snapshot.copy(
+            data = data.copy(ownerUid = null, active = null, pendingSummary = null, results = emptyMap(),
+                pairedUid = null, pendingByOwner = emptyMap(), selection = id.coachlari.core.TemplateSelection()),
+            elapsed = 0,
+        )
+    }
     val planned = scheduleState
 
     LaunchedEffect(endFromNotification, state?.data?.active?.id) {
@@ -176,6 +218,7 @@ private fun PhoneUi(
     val tab = actualPage in listOf(Page.HOME, Page.SCHEDULE, Page.HISTORY)
     val backTo = when (actualPage) {
         Page.EDIT, Page.MOVE -> Page.SCHEDULE
+        Page.DETAIL -> Page.HISTORY
         else -> Page.HOME
     }
     BackHandler(state?.data?.active == null && state?.data?.summary == null && page != Page.HOME) {
@@ -214,6 +257,7 @@ private fun PhoneUi(
                             edit = { page = Page.EDIT },
                             move = { id -> selectedId = id; page = Page.MOVE },
                             privacy = { page = Page.PRIVACY },
+                            account = { page = Page.ACCOUNT },
                             recommendation = workout::recommend,
                         )
                         Page.SCHEDULE -> ScheduleScreen(
@@ -221,10 +265,19 @@ private fun PhoneUi(
                             edit = { page = Page.EDIT },
                             move = { id -> selectedId = id; page = Page.MOVE },
                         )
-                        Page.HISTORY -> HistoryScreen(state.data.results.values)
+                        Page.HISTORY -> key(state.data.ownerUid) {
+                            CalendarHistory(runs, state.data.ownerUid) { id ->
+                                detailId = id
+                                page = Page.DETAIL
+                            }
+                        }
+                        Page.DETAIL -> detailId?.let { id ->
+                            key(state.data.ownerUid, id) { RunDetail(runs, state.data.ownerUid, id) { page = Page.HISTORY } }
+                        }
+                        Page.ACCOUNT -> AccountScreen(runs, state.data) { page = Page.HOME }
                         Page.PREP -> PrepareScreen(
                             state.data, occurrence?.dateTime(planned.zone), workout::toggleVoice,
-                            start = { workout.start(occurrence?.id) },
+                            start = { mode -> startWorkout(occurrence?.id, mode) },
                             back = { page = Page.HOME },
                         )
                         Page.ACTIVE -> ActiveScreen(

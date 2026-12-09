@@ -19,8 +19,22 @@ android {
         applicationId = "id.coachlari.app"
         minSdk = 33
         targetSdk = 35
-        versionCode = 101
-        versionName = "0.1.0"
+        versionCode = 201
+        versionName = "0.2.0"
+    }
+
+    buildFeatures { buildConfig = true }
+    flavorDimensions += "environment"
+    productFlavors {
+        create("demo") {
+            dimension = "environment"
+            applicationIdSuffix = ".demo"
+            buildConfigField("boolean", "DEMO", "true")
+        }
+        create("staging") {
+            dimension = "environment"
+            buildConfigField("boolean", "DEMO", "false")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -48,6 +62,8 @@ android {
 
 dependencies {
     implementation(project(":core"))
+    implementation(libs.health.services)
+    implementation(libs.coroutines.play)
     implementation(libs.activity.compose)
     implementation(libs.androidx.core)
     implementation(libs.lifecycle.runtime)

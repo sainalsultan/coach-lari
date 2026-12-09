@@ -48,12 +48,15 @@ class WorkoutViewModel @Inject constructor(
 
     init {
         save {
+            if (environment.device == WorkoutDevice.PHONE) store.setPhoneOwner(environment.signedInUid())
             store.recover()
+            environment.resultReady()
             WorkoutSync.enqueue(context)
         }
     }
 
-    fun start(scheduleId: String? = null) = command(WorkoutService.START, scheduleId)
+    fun start(scheduleId: String? = null, mode: WorkoutMode = WorkoutMode.INDOOR) =
+        command(WorkoutService.START, scheduleId, mode = mode)
     fun restart(id: String) = command(WorkoutService.START, restartId = id)
     fun pause() = command(WorkoutService.PAUSE)
     fun resume() = command(WorkoutService.RESUME)
@@ -61,6 +64,7 @@ class WorkoutViewModel @Inject constructor(
 
     fun rate(id: String, rating: Rating) = save {
         store.rate(id, rating)
+        environment.resultReady()
         if (environment.device == WorkoutDevice.WATCH) WorkoutSync.enqueue(context)
     }
 
@@ -72,13 +76,16 @@ class WorkoutViewModel @Inject constructor(
     fun toggleVoice() = save { store.toggleVoice() }
     fun clearError() { mutableError.value = null }
 
-    private fun command(action: String, scheduleId: String? = null, restartId: String? = null) {
+    private fun command(
+        action: String, scheduleId: String? = null, restartId: String? = null, mode: WorkoutMode = WorkoutMode.INDOOR,
+    ) {
         try {
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, WorkoutService::class.java).setAction(action)
                     .putExtra(WorkoutService.SCHEDULE_ID, scheduleId)
-                    .putExtra(WorkoutService.RESTART_ID, restartId),
+                    .putExtra(WorkoutService.RESTART_ID, restartId)
+                    .putExtra(WorkoutService.MODE, mode.name),
             )
         } catch (_: IllegalStateException) {
             mutableError.value = "Buka Coach Lari untuk mengontrol latihan."

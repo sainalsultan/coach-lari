@@ -1,0 +1,76 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function open(uid) {
+      return owner(uid) && !exists(/databases/$(database)/documents/accountDeletions/$(uid));
+    }
+    function runIdOK(id) {
+      return id.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}');
+    }
+    function routePath(uid, id) { return /databases/$(database)/documents/users/$(uid)/routes/$(id); }
+    function runPath(uid, id) { return /databases/$(database)/documents/users/$(uid)/runs/$(id); }
+    function validRun(d) {
+      return d.keys().hasOnly(['schemaVersion','startedAtUtc','endedAtUtc','zoneId','localDate',
+          'activeDurationMs','distanceM','source','mode','templateId','status','routeStatus','effort'])
+        && d.keys().hasAll(['schemaVersion','startedAtUtc','endedAtUtc','zoneId','localDate',
+          'activeDurationMs','source','mode','templateId','status','routeStatus'])
+        && d.schemaVersion is int && d.schemaVersion == 1
+        && d.startedAtUtc is timestamp && d.endedAtUtc is timestamp && d.endedAtUtc >= d.startedAtUtc
+        && d.zoneId is string && d.zoneId.matches('[A-Za-z][A-Za-z0-9_+./-]{0,63}')
+        && d.localDate is string && d.localDate.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])')
+        && d.activeDurationMs is int && d.activeDurationMs >= 0 && d.activeDurationMs <= 1200000
+        && d.source in ['PHONE','WATCH'] && d.mode in ['INDOOR','OUTDOOR']
+        && d.templateId in ['STANDARD','LIGHT'] && d.status in ['COMPLETE','STOPPED','INTERRUPTED']
+        && (d.status == 'COMPLETE') == (d.activeDurationMs == 1200000)
+        && d.routeStatus in ['COMPLETE','PARTIAL','NONE']
+        && (d.mode != 'INDOOR' || d.routeStatus == 'NONE')
+        && ((!('distanceM' in d) && d.routeStatus == 'NONE') ||
+            ('distanceM' in d && d.routeStatus != 'NONE' && d.distanceM is number &&
+             d.distanceM > 0 && d.distanceM <= 40000))
+        && (!('effort' in d) || d.effort in ['EASY','OK','HARD']);
+    }
+    function validSegment(segments, i) {
+      return segments.size() <= i || (segments[i] is string &&
+        segments[i].size() >= 4 && segments[i].size() <= 8000 && segments[i].matches('[?-~]+'));
+    }
+    function validRoute(d) {
+      let segments = d.encodedSegments;
+      return d.keys().hasOnly(['schemaVersion','encodedSegments']) &&
+        d.schemaVersion is int && d.schemaVersion == 1 && segments is list &&
+        segments.size() >= 1 && segments.size() <= 16 &&
+        validSegment(segments, 0)
+          && validSegment(segments, 1)
+          && validSegment(segments, 2)
+          && validSegment(segments, 3)
+          && validSegment(segments, 4)
+          && validSegment(segments, 5)
+          && validSegment(segments, 6)
+          && validSegment(segments, 7)
+          && validSegment(segments, 8)
+          && validSegment(segments, 9)
+          && validSegment(segments, 10)
+          && validSegment(segments, 11)
+          && validSegment(segments, 12)
+          && validSegment(segments, 13)
+          && validSegment(segments, 14)
+          && validSegment(segments, 15);
+    }
+    match /users/{uid}/runs/{runId} {
+      allow get, list: if open(uid);
+      allow create: if open(uid) && runIdOK(runId) && validRun(request.resource.data)
+        && (request.resource.data.routeStatus != 'NONE') == existsAfter(routePath(uid, runId));
+      allow update: if open(uid) && request.resource.data == resource.data;
+    }
+    match /users/{uid}/routes/{runId} {
+      allow get: if open(uid);
+      allow create: if open(uid) && runIdOK(runId) && validRoute(request.resource.data)
+        && existsAfter(runPath(uid, runId)) && getAfter(runPath(uid, runId)).data.routeStatus != 'NONE';
+      allow update: if open(uid) && request.resource.data == resource.data;
+    }
+    match /accountDeletions/{uid} {
+      allow get: if owner(uid);
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}
