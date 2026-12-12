@@ -1,7 +1,9 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -24,8 +26,7 @@ fun localValue(key: String, default: String = ""): String =
 
 android {
     namespace = "id.coachlari.phone"
-    compileSdk = 37
-    compileSdkMinor = 2
+    compileSdk = 36
     defaultConfig {
         applicationId = "id.coachlari.app"
         minSdk = 31
@@ -79,6 +80,10 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+}
+
+kotlin {
+    compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
 }
 
 dependencies {

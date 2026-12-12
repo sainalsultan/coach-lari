@@ -1,5 +1,8 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
@@ -13,8 +16,7 @@ val releaseKeyPassword = providers.environmentVariable("COACH_LARI_KEY_PASSWORD"
 
 android {
     namespace = "id.coachlari.wear"
-    compileSdk = 37
-    compileSdkMinor = 2
+    compileSdk = 36
     defaultConfig {
         applicationId = "id.coachlari.app"
         minSdk = 33
@@ -58,6 +60,10 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+}
+
+kotlin {
+    compilerOptions.jvmTarget.set(JvmTarget.JVM_17)
 }
 
 dependencies {

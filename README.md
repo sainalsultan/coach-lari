@@ -11,11 +11,15 @@ Coach Lari membantu pemula membangun rutinitas jalan dan joging. Android menampi
 
 ## Build dan jalankan dengan Android Studio
 
-1. Buka direktori repo di Android Studio yang mendukung AGP 9.5. Pilih JDK 21, Android SDK Platform 37.2, dan Build-Tools 36.0.0.
-2. Jalankan Firebase Emulator Suite dengan petunjuk di bawah.
-3. Di **Build Variants**, pilih **demoDebug** untuk modul `:phone` dan `:wear`. Jalankan HP di Android 12+ dan jam di Wear OS 4+. Gunakan emulator berbentuk bulat untuk memeriksa tata letak.
-4. Di HP, buka **Akun** dan masuk sebagai **Pelari A** atau **Pelari B**. Kedua akun menggunakan data uji di emulator. Latihan tamu tersedia langsung dan riwayatnya tetap terpisah. Riwayat v0.1 dipindahkan ke Room sebagai sesi tamu. Zona lama belum tercatat di v0.1 sehingga migrasi memakai zona perangkat.
+1. Buka direktori repo di **Android Studio Narwhal 3 Feature Drop (2025.1.3)** atau versi IDE yang mendukung AGP 8.13.0. Gradle Wrapper proyek memakai Gradle 8.13. [Kompatibilitas Android Studio dan AGP](https://developer.android.com/studio/releases#android_gradle_plugin_and_android_studio_compatibility)
+2. Di **Settings → Build, Execution, Deployment → Build Tools → Gradle**, pilih **Gradle JDK 17** atau **JetBrains Runtime 21** bawaan Android Studio jika runtime itu sudah berjalan di Mac Anda. Di **SDK Manager**, pasang **Android SDK Platform 36** dan **Android SDK Build-Tools 35.0.0**, lalu jalankan Gradle Sync. [JDK untuk build Android](https://developer.android.com/build/jdks)
+3. Di **Build Variants**, pilih **demoDebug** untuk modul `:phone` dan `:wear`. Jalankan HP di Android 12+ dan jam di Wear OS 4+. Gunakan perangkat fisik atau emulator yang tersedia di mesin Anda.
+4. Coba latihan tamu langsung. Untuk login dan sinkronisasi demo, jalankan Firebase Emulator Suite dengan petunjuk di bawah, lalu buka **Akun** dan pilih **Pelari A** atau **Pelari B**. Riwayat v0.1 dipindahkan ke Room sebagai sesi tamu. Zona lama belum tercatat di v0.1 sehingga migrasi memakai zona perangkat.
 5. Pilih **Luar Ruangan** dan izinkan lokasi presisi untuk merekam rute simulasi. Gunakan **Dalam Ruangan** atau tolak izin untuk menguji timer tanpa rute.
+
+Untuk **macOS Catalina pada Mac Intel**, salah satu opsi JDK 17 adalah **BellSoft Liberica 17.0.21.1+5 macOS amd64**. Biner JDK tersebut menargetkan macOS 10.12 atau lebih baru. Ekstrak arsipnya, lalu arahkan **Gradle JDK** ke direktori hasil ekstraksi yang berisi `bin/java`. [Unduh Liberica JDK 17 untuk Mac Intel](https://download.bell-sw.com/java/17.0.21.1+5/bellsoft-jdk17.0.21.1+5-macos-amd64.tar.gz)
+
+Untuk build dari Terminal macOS, set `JAVA_HOME` ke JDK yang dipakai Android Studio. Jika JDK 17 sudah terpasang, jalankan `export JAVA_HOME=$(/usr/libexec/java_home -v 17)`. Untuk runtime bawaan, gunakan direktori `Contents/jbr/Contents/Home` di dalam aplikasi Android Studio. Periksa pilihan Anda dengan `./gradlew --version`.
 
 ```bash
 ./gradlew :phone:assembleDemoDebug :wear:assembleDemoDebug
@@ -27,7 +31,7 @@ Varian demo memakai package `id.coachlari.app.demo`. Varian staging memakai `id.
 
 ## Firebase lokal
 
-Gunakan Node.js 22, npm, dan JDK 21.
+Gunakan Node.js 22, npm, dan JDK 21 untuk Firebase Emulator Suite. Build dan Gradle Sync Android juga dapat memakai JDK 17.
 
 ```bash
 npm ci --prefix firebase
