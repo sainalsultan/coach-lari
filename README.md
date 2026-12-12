@@ -19,6 +19,8 @@ Coach Lari membantu pemula membangun rutinitas jalan dan joging. Android menampi
 
 Untuk **macOS Catalina pada Mac Intel**, salah satu opsi JDK 17 adalah **BellSoft Liberica 17.0.21.1+5 macOS amd64**. Biner JDK tersebut menargetkan macOS 10.12 atau lebih baru. Ekstrak arsipnya, lalu arahkan **Gradle JDK** ke direktori hasil ekstraksi yang berisi `bin/java`. [Unduh Liberica JDK 17 untuk Mac Intel](https://download.bell-sw.com/java/17.0.21.1+5/bellsoft-jdk17.0.21.1+5-macos-amd64.tar.gz)
 
+Untuk **Run** ke perangkat fisik dari Catalina, periksa `platform-tools/adb version` dari direktori SDK yang dipakai Android Studio. Jika `adb` gagal karena versi macOS, gunakan **Platform-Tools 37.0.1 untuk Mac** di direktori `platform-tools` SDK tersebut. Biner `adb` Intel pada versi itu menargetkan macOS 10.14 atau lebih baru. [Unduh Platform-Tools 37.0.1 untuk Mac](https://dl.google.com/android/repository/platform-tools_r37.0.1-darwin.zip)
+
 Untuk build dari Terminal macOS, set `JAVA_HOME` ke JDK yang dipakai Android Studio. Jika JDK 17 sudah terpasang, jalankan `export JAVA_HOME=$(/usr/libexec/java_home -v 17)`. Untuk runtime bawaan, gunakan direktori `Contents/jbr/Contents/Home` di dalam aplikasi Android Studio. Periksa pilihan Anda dengan `./gradlew --version`.
 
 ```bash
